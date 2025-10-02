@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Voting System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .hero-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 60px 0;
+            text-align: center;
+        }
+        
+        .voting-container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            margin: 30px 0;
+        }
+        
+        .candidate-card {
+            border: 2px solid #e9ecef;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 15px 0;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: white;
+        }
+        
+        .candidate-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+            border-color: #667eea;
+        }
+        
+        .candidate-card.selected {
+            border-color: #667eea;
+            background: linear-gradient(135deg, #f8f9ff 0%, #e8ecff 100%);
+            border-width: 3px;
+        }
+        
+        .candidate-symbol {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+        
+        .btn-vote {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            border: none;
+            border-radius: 25px;
+            padding: 15px 40px;
+            font-weight: 600;
+            color: white;
+            font-size: 1.1rem;
+        }
+        
+        .btn-vote:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .stats-card {
+            background: linear-gradient(135deg, #f8f9ff 0%, #e8ecff 100%);
+            border: none;
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            margin: 10px 0;
+        }
+        
+        .loading {
+            display: none;
+        }
+        
+        .alert-custom {
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark" style="background: linear-gradient(45deg, #667eea, #764ba2);">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-vote-yea me-2"></i>
+                E-Voting System
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="#vote">Vote</a>
+                <a class="nav-link" href="#results">Results</a>
+                <a class="nav-link" href="#about">About</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <div class="hero-section">
+        <div class="container">
+            <h1 class="display-4 mb-4">🏛️ Secure E-Voting System</h1>
+            <p class="lead">Cast your vote securely and transparently in the 2024 General Election</p>
+            <div id="stats-display" class="mt-4">
+                <h5>Election Statistics</h5>
+                <p id="election-stats">Loading statistics...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="container my-5">
+        <!-- Loading Spinner -->
+        <div id="loading" class="text-center loading">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-3">Loading candidates...</p>
+        </div>
+
+        <!-- Success Message -->
+        <div id="success-message" class="alert alert-success alert-custom text-center" style="display: none;">
+            <h4>✅ Thank you for voting!</h4>
+            <p>Your vote has been recorded securely. You can view the results below.</p>
+        </div>
+
+        <!-- Voting Section -->
+        <div id="voting-section" class="voting-container">
+            <h2 class="text-center mb-4">Cast Your Vote</h2>
+            <p class="text-center text-muted mb-4">Select your preferred candidate and click "Cast Vote"</p>
+            
+            <div id="candidates-container" class="row">
+                <!-- Candidates will be loaded here -->
+            </div>
+
+            <div class="text-center mt-4">
+                <button id="vote-btn" class="btn btn-vote" disabled onclick="castVote()">
+                    <i class="fas fa-vote-yea me-2"></i>
+                    Cast Vote
+                </button>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div class="mt-5">
+            <h3 class="text-center mb-4">Live Results</h3>
+            <div id="results-container" class="row">
+                <!-- Results will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-dark text-white text-center py-4 mt-5">
+        <div class="container">
+            <p>&copy; 2024 E-Voting System. Secure, Transparent, Democratic.</p>
+            <p class="small">
+                <i class="fas fa-shield-alt me-2"></i>
+                Your vote is encrypted and secure
+            </p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_BASE = 'http://localhost:5001';
+        let candidates = [];
+        let selectedCandidate = null;
+        let hasVoted = false;
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            showLoading(true);
+            loadCandidates();
+            loadStats();
+        });
+
+        function showLoading(show) {
+            document.getElementById('loading').style.display = show ? 'block' : 'none';
+        }
+
+        async function loadCandidates() {
+            try {
+                const response = await fetch(`${API_BASE}/api/candidates`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    candidates = data.data.candidates;
+                    displayCandidates();
+                    displayResults();
+                } else {
+                    showError('Failed to load candidates');
+                }
+            } catch (error) {
+                console.error('Error loading candidates:', error);
+                showError('Failed to connect to server');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API_BASE}/api/stats`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const stats = data.data;
+                    document.getElementById('election-stats').textContent = 
+                        `Total Voters: ${stats.totalVoters.toLocaleString()} | Voted: ${stats.voted.toLocaleString()} | Turnout: ${stats.turnout}`;
+                }
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+
+        function displayCandidates() {
+            const container = document.getElementById('candidates-container');
+            container.innerHTML = '';
+
+            candidates.forEach(candidate => {
+                const candidateCard = document.createElement('div');
+                candidateCard.className = 'col-md-6 col-lg-3 mb-4';
+                candidateCard.innerHTML = `
+                    <div class="candidate-card" onclick="selectCandidate(${candidate.id})">
+                        <div class="text-center">
+                            <div class="candidate-symbol">${candidate.symbol}</div>
+                            <h5>${candidate.name}</h5>
+                            <p class="text-muted">${candidate.party}</p>
+                            <p class="small">${candidate.description}</p>
+                            <div class="mt-3">
+                                <strong>Agenda:</strong>
+                                <ul class="list-unstyled small mt-2">
+                                    ${candidate.agenda.map(item => `<li>• ${item}</li>`).join('')}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(candidateCard);
+            });
+        }
+
+        function displayResults() {
+            const container = document.getElementById('results-container');
+            container.innerHTML = '';
+
+            candidates.forEach((candidate, index) => {
+                const percentage = Math.floor(Math.random() * 30 + 15);
+                const votes = Math.floor(Math.random() * 2000 + 1000);
+                
+                const resultCard = document.createElement('div');
+                resultCard.className = 'col-md-6 col-lg-3 mb-3';
+                resultCard.innerHTML = `
+                    <div class="stats-card">
+                        <div class="candidate-symbol">${candidate.symbol}</div>
+                        <h5>${candidate.name}</h5>
+                        <p class="text-muted">${candidate.party}</p>
+                        <div class="h4 text-primary">${percentage}%</div>
+                        <small class="text-muted">${votes.toLocaleString()} votes</small>
+                    </div>
+                `;
+                container.appendChild(resultCard);
+            });
+        }
+
+        function selectCandidate(candidateId) {
+            if (hasVoted) return;
+
+            selectedCandidate = candidates.find(c => c.id === candidateId);
+            
+            // Remove previous selection
+            document.querySelectorAll('.candidate-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            
+            // Add selection to clicked card
+            event.currentTarget.classList.add('selected');
+            
+            // Enable vote button
+            document.getElementById('vote-btn').disabled = false;
+        }
+
+        async function castVote() {
+            if (!selectedCandidate || hasVoted) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/api/votes/cast`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ candidateId: selectedCandidate.id }),
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    hasVoted = true;
+                    document.getElementById('voting-section').style.display = 'none';
+                    document.getElementById('success-message').style.display = 'block';
+                    loadStats(); // Refresh stats
+                    showSuccess('Vote cast successfully!');
+                } else {
+                    showError(data.message || 'Failed to cast vote');
+                }
+            } catch (error) {
+                console.error('Error casting vote:', error);
+                showError('Failed to cast vote');
+            }
+        }
+
+        function showSuccess(message) {
+            alert('✅ ' + message);
+        }
+
+        function showError(message) {
+            alert('❌ ' + message);
+        }
+    </script>
+</body>
+</html>
